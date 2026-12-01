@@ -55,7 +55,9 @@ $("loginBtn").onclick=()=>modal("login");$("signupBtn").onclick=()=>modal("signu
 const accessTiles=document.querySelectorAll('#layanan .tile.needs-login');
 if(accessTiles[0]){accessTiles[0].href="#servicePanel";accessTiles[0].onclick=e=>{e.preventDefault();openServices();};}
 function openComplaints(){if(!currentSession){modal("login");return;}$("complaintPanel").classList.remove("hidden");$("complaintPanel").scrollIntoView({behavior:"smooth",block:"start"});loadMyComplaints();}
-if(accessTiles[1]){accessTiles[1].href="#complaintPanel";accessTiles[1].onclick=e=>{e.preventDefault();openComplaints();};}
+if(accessTiles[1]){accessTiles[1].href="#complaintPanel";accessTiles[1].removeAttribute("onclick");}
+// Tangani klik kartu Pengaduan pada fase capture agar tidak tertimpa handler lain.
+document.addEventListener("click",e=>{const tile=e.target.closest('#layanan .tile.needs-login');if(tile && tile.textContent.includes("Pengaduan")){e.preventDefault();e.stopImmediatePropagation();openComplaints();}},true);
 $("closeModal").onclick=()=>$("modal").classList.add("hidden");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.add("hidden")};// Handler khusus Layanan Surat dan Pengaduan sudah dipasang di atas. Jangan timpa handler tersebut.
 async function loadMyRequests(){
   if(!sb||!currentSession)return;
