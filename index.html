@@ -56,7 +56,7 @@ const accessTiles=document.querySelectorAll('#layanan .tile.needs-login');
 if(accessTiles[0]){accessTiles[0].href="#servicePanel";accessTiles[0].onclick=e=>{e.preventDefault();openServices();};}
 function openComplaints(){if(!currentSession){modal("login");return;}$("complaintPanel").classList.remove("hidden");$("complaintPanel").scrollIntoView({behavior:"smooth",block:"start"});loadMyComplaints();}
 if(accessTiles[1]){accessTiles[1].href="#complaintPanel";accessTiles[1].onclick=e=>{e.preventDefault();openComplaints();};}
-$("closeModal").onclick=()=>$("modal").classList.add("hidden");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.add("hidden")};document.querySelectorAll(".needs-login").forEach(a=>a.onclick=e=>{if(!sb){e.preventDefault();modal("login")}});
+$("closeModal").onclick=()=>$("modal").classList.add("hidden");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.add("hidden")};// Handler khusus Layanan Surat dan Pengaduan sudah dipasang di atas. Jangan timpa handler tersebut.
 async function loadMyRequests(){
   if(!sb||!currentSession)return;
   const box=$("myRequests");box.textContent="Memuat permohonan…";
