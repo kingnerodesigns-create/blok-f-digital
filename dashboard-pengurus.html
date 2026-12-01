@@ -154,14 +154,17 @@ const SUPABASE_URL='https://plaptuhxxsltkrghqywy.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_pZqf3nadLYlGY42j9dP5Dg_yfJgfDt4';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const STAFF_ROLES=['ketua_rt','sekretaris','admin_rt','humas','ketertiban','bendahara','super_admin'];
+// Semua akun Pengurus dan Super Admin memiliki akses penuh ke seluruh menu dashboard.
+// Pembatasan untuk akun warga tetap diterapkan melalui STAFF_ROLES.
+const ALL_STAFF_PAGES=['overview','services','complaints','announcements','finance','umkm','residents','settings'];
 const ROLE_PAGES={
- ketua_rt:['overview','services','complaints','announcements','finance','umkm','residents','settings'],
- admin_rt:['overview','services','complaints','announcements','umkm','residents'],
- sekretaris:['overview','services','announcements','residents'],
- humas:['overview','announcements','umkm'],
- ketertiban:['overview','complaints'],
- bendahara:['overview','finance'],
-super_admin:['overview','services','complaints','announcements','umkm','residents','settings']
+ ketua_rt:ALL_STAFF_PAGES,
+ sekretaris:ALL_STAFF_PAGES,
+ admin_rt:ALL_STAFF_PAGES,
+ humas:ALL_STAFF_PAGES,
+ ketertiban:ALL_STAFF_PAGES,
+ bendahara:ALL_STAFF_PAGES,
+ super_admin:ALL_STAFF_PAGES
 };
 const sidebar=document.getElementById('sidebar'),overlay=document.getElementById('overlay');
 const $=id=>document.getElementById(id);
