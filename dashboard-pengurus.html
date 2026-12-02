@@ -133,7 +133,7 @@
     <div class="stat"><div class="stathead">Kosong / Belum Terjual</div><div class="number" id="residentVacant">0</div><div class="sub">Tidak masuk tagihan iuran</div></div>
    </div>
    <div class="panel" id="residentSummaryPanel">
-    <div class="panelhead"><div><h2>Rekapitulasi Data Warga</h2><div class="notice">Dihitung otomatis dari data anggota keluarga yang aktif.</div></div><span class="badge published" id="residentSummaryStatus">Memuat rekap…</span></div>
+    <div class="panelhead"><div><h2>Rekapitulasi Data Warga</h2><div class="notice">Dihitung otomatis dari data anggota keluarga yang aktif.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn secondary" type="button" id="printResidentReport">▤ Cetak / Simpan PDF</button><span class="badge published" id="residentSummaryStatus">Memuat rekap…</span></div></div>
     <div class="cards" style="margin-bottom:14px">
      <div class="stat"><div class="stathead">Total Warga Aktif</div><div class="number" id="summaryTotalMembers">0</div><div class="sub">Tidak termasuk warga berstatus pindah</div></div>
      <div class="stat"><div class="stathead">Laki-laki</div><div class="number" id="summaryMale">0</div><div class="sub">Anggota aktif</div></div>
@@ -377,6 +377,27 @@ $('financeList').addEventListener('click',async e=>{const edit=e.target.closest(
 // Modul Data Rumah & Warga
 const BLOCK_CODES=Array.from({length:11},(_,i)=>'F'+(i+1));
 const HOUSE_STATUS_LABELS={dihuni_pemilik:'Dihuni pemilik',dikontrakkan:'Dikontrakkan',kosong:'Kosong',belum_terjual:'Belum terjual'};
+
+function printResidentReport(){
+ const houses=[...residentHouses].sort((a,b)=>a.block_code.localeCompare(b.block_code,undefined,{numeric:true})||a.house_number-b.house_number);
+ const membersByHouse={};allResidentMembers.forEach(m=>(membersByHouse[m.house_id]??=[]).push(m));
+ const relationLabels={kepala_keluarga:'Kepala Keluarga',suami:'Suami',istri:'Istri',anak:'Anak',orang_tua:'Orang Tua',saudara:'Saudara',keluarga_lain:'Keluarga Lain',lainnya:'Lainnya'};
+ const genderLabels={laki_laki:'Laki-laki',perempuan:'Perempuan'};
+ const residenceLabels={tetap:'Tetap',kontrak:'Kontrak',sementara:'Sementara'};
+ const houseLabels={dihuni_pemilik:'Dihuni pemilik',dikontrakkan:'Dikontrakkan',kosong:'Kosong',belum_terjual:'Belum terjual'};
+ const active=allResidentMembers.filter(m=>m.member_status==='aktif');
+ const ageGroups=[['Anak-anak (0–12)',m=>m.age!==null&&m.age<=12],['Remaja (13–17)',m=>m.age!==null&&m.age>=13&&m.age<=17],['Dewasa (18–59)',m=>m.age!==null&&m.age>=18&&m.age<=59],['Lansia (60+)',m=>m.age!==null&&m.age>=60],['Belum diketahui',m=>m.age===null]];
+ const enriched=active.map(m=>({...m,age:calculateAge(m.birth_date)}));
+ const summary=`<section class="summary"><h2>Ringkasan Warga Aktif</h2><div class="stats"><div><b>${active.length}</b><span>Total warga aktif</span></div><div><b>${active.filter(m=>m.gender==='laki_laki').length}</b><span>Laki-laki</span></div><div><b>${active.filter(m=>m.gender==='perempuan').length}</b><span>Perempuan</span></div><div><b>${allResidentMembers.filter(m=>m.member_status==='pindah').length}</b><span>Berstatus pindah</span></div></div><h3>Kelompok Usia</h3><table><tbody>${ageGroups.map(([label,test])=>`<tr><td>${label}</td><td>${enriched.filter(test).length}</td></tr>`).join('')}</tbody></table></section>`;
+ const body=houses.map(h=>{
+  const list=(membersByHouse[h.id]||[]).sort((a,b)=>Number(b.is_head_of_household)-Number(a.is_head_of_household)||a.full_name.localeCompare(b.full_name,'id'));
+  return `<section class="house"><h2>${escapeHTML(residentAddress(h))}</h2><p class="meta">Status hunian: ${escapeHTML(houseLabels[h.occupancy_status]||h.occupancy_status)} · Kepala keluarga/penghuni: ${escapeHTML(h.head_of_household||'-')} · WhatsApp rumah: ${escapeHTML(h.phone||'-')} · Jumlah penghuni tercatat: ${h.occupant_count??list.filter(m=>m.member_status==='aktif').length}</p>${h.notes?`<p class="meta">Catatan rumah: ${escapeHTML(h.notes)}</p>`:''}<table><thead><tr><th>Nama lengkap</th><th>Hubungan</th><th>JK</th><th>Tanggal lahir</th><th>Usia</th><th>WhatsApp</th><th>Status tinggal</th><th>Status warga</th></tr></thead><tbody>${list.length?list.map(m=>`<tr><td>${escapeHTML(m.full_name)}${m.is_head_of_household?' ★':''}</td><td>${escapeHTML(relationLabels[m.relationship_to_head]||m.relationship_to_head||'-')}</td><td>${genderLabels[m.gender]||'-'}</td><td>${m.birth_date?fmtDate(m.birth_date):'-'}</td><td>${calculateAge(m.birth_date)??'-'}</td><td>${escapeHTML(m.phone||'-')}</td><td>${residenceLabels[m.residence_status]||m.residence_status||'-'}</td><td>${m.member_status==='pindah'?'Pindah':'Aktif'}</td></tr>`).join(''):'<tr><td colspan="8">Belum ada anggota keluarga terdata.</td></tr>'}</tbody></table></section>`;
+ }).join('');
+ const win=window.open('','_blank');if(!win){alert('Jendela laporan diblokir browser. Izinkan pop-up untuk situs dashboard, lalu coba lagi.');return;}
+ win.document.open();win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Data Warga BLOK F</title><style>
+ @page{size:A4 landscape;margin:14mm}*{box-sizing:border-box}body{font:10px Arial,sans-serif;color:#172b4d;margin:0}h1{font-size:20px;margin:0 0 5px}h2{font-size:13px;margin:0 0 7px}h3{font-size:11px;margin:12px 0 5px}.subtitle,.meta{color:#52627a;line-height:1.5;margin:4px 0 8px}.summary{border:1px solid #cbd5e1;padding:12px;margin:14px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stats div{border:1px solid #dbe3ec;padding:8px}.stats b{display:block;font-size:18px}.stats span{font-size:9px;color:#52627a}table{width:100%;border-collapse:collapse;margin:7px 0 12px;table-layout:auto}th,td{border:1px solid #d8e0e9;padding:5px;text-align:left;vertical-align:top}th{background:#edf3f9;font-weight:bold}.house{margin:12px 0 18px;break-inside:avoid}.house h2{border-bottom:1px solid #9aa9bb;padding-bottom:5px}.actions{margin:12px 0 16px}@media print{.actions{display:none}.house{break-inside:avoid}}button{padding:8px 13px;border:0;border-radius:5px;background:#1456a0;color:white;font-weight:bold;cursor:pointer}</style></head><body><div class="actions"><button onclick="window.print()">Cetak / Simpan sebagai PDF</button></div><h1>LAPORAN DATA WARGA</h1><p class="subtitle">RT 004 · RW 031 · Blok F<br>Dicetak: ${new Date().toLocaleString('id-ID')} · Total rumah terdaftar: ${houses.length}</p>${summary}${body||'<p>Belum ada data rumah.</p>'}<p class="subtitle">Dokumen internal pengurus RT. Jaga kerahasiaan data pribadi warga.</p><script>window.onload=()=>window.print()<\/script></body></html>`);
+ win.document.close();
+}
 function initResidentFormOptions(){
  $('residentBlock').innerHTML='<option value="">Pilih blok</option>'+BLOCK_CODES.map(x=>`<option value="${x}">Blok ${x}</option>`).join('');
  $('residentBlockFilter').innerHTML='<option value="all">Semua blok</option>'+BLOCK_CODES.map(x=>`<option value="${x}">Blok ${x}</option>`).join('');
@@ -446,6 +467,7 @@ $('residentList').addEventListener('click',e=>{const b=e.target.closest('[data-m
 
 $('residentSearch').addEventListener('input',renderResidents);$('residentBlockFilter').addEventListener('change',renderResidents);$('residentStatusFilter').addEventListener('change',renderResidents);
 $('refreshResidents').addEventListener('click',async()=>{try{await loadResidents()}catch(e){console.error(e);alert('Gagal memuat data rumah: '+e.message)}});
+$('printResidentReport').addEventListener('click',printResidentReport);
 initResidentFormOptions();
 document.querySelectorAll('[data-page="residents"],[data-go="residents"]').forEach(b=>b.addEventListener('click',async()=>{if(currentUser){try{await loadResidents()}catch(e){console.error(e);$('residentConnectionBadge').textContent='Gagal memuat';$('residentList').innerHTML=`<tr><td colspan="6"><div class="empty"><strong>Data rumah gagal dimuat</strong>${escapeHTML(e.message||'Pastikan tabel resident_houses sudah dibuat di Supabase.')}</div></td></tr>`;}}}));
 
