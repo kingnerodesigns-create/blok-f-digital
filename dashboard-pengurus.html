@@ -385,17 +385,27 @@ const HOUSE_STATUS_LABELS={dihuni_pemilik:'Dihuni pemilik',dikontrakkan:'Dikontr
 function printResidentReport(){
  const houses=[...residentHouses].sort((a,b)=>a.block_code.localeCompare(b.block_code,undefined,{numeric:true})||a.house_number-b.house_number);
  const membersByHouse={};allResidentMembers.forEach(m=>(membersByHouse[m.house_id]??=[]).push(m));
- const relationLabels={kepala_keluarga:'Kepala Keluarga',suami:'Suami',istri:'Istri',anak:'Anak',orang_tua:'Orang Tua',saudara:'Saudara',keluarga_lain:'Keluarga Lain',lainnya:'Lainnya'};
+ const relationLabels={kepala_keluarga:'Kepala keluarga',suami:'Suami',istri:'Istri',anak:'Anak',orang_tua:'Orang tua',saudara:'Saudara',keluarga_lain:'Keluarga lain',lainnya:'Lainnya'};
  const genderLabels={laki_laki:'Laki-laki',perempuan:'Perempuan'};
- const residenceLabels={tetap:'Tetap',kontrak:'Kontrak',sementara:'Sementara'};
- const houseLabels={dihuni_pemilik:'Dihuni pemilik',dikontrakkan:'Dikontrakkan',kosong:'Kosong',belum_terjual:'Belum terjual'};
- const active=allResidentMembers.filter(m=>m.member_status==='aktif');
+ // Include the head-of-household data stored on resident_houses when it has not
+ // already been entered as a resident_members row. This avoids omitting or duplicating the head.
+ const reportMembersByHouse={};
+ houses.forEach(h=>{
+  const list=[...(membersByHouse[h.id]||[])];
+  const hasHead=list.some(m=>m.is_head_of_household===true||m.relationship_to_head==='kepala_keluarga'||m.full_name?.trim().toLowerCase()===h.head_of_household?.trim().toLowerCase());
+  if(h.head_of_household?.trim()&&!hasHead){
+   list.unshift({id:'house-head-'+h.id,house_id:h.id,full_name:h.head_of_household,relationship_to_head:'kepala_keluarga',gender:null,birth_date:null,phone:h.phone||null,residence_status:'tetap',member_status:'aktif',is_head_of_household:true,notes:'',_fromHouse:true});
+  }
+  reportMembersByHouse[h.id]=list.sort((a,b)=>Number(b.is_head_of_household)-Number(a.is_head_of_household)||((a.relationship_to_head==='kepala_keluarga'?0:1)-(b.relationship_to_head==='kepala_keluarga'?0:1))||a.full_name.localeCompare(b.full_name,'id'));
+ });
+ const reportMembers=houses.flatMap(h=>reportMembersByHouse[h.id]||[]);
+ const active=reportMembers.filter(m=>m.member_status==='aktif');
  const ageGroups=[['Anak-anak (0–12)',m=>m.age!==null&&m.age<=12],['Remaja (13–17)',m=>m.age!==null&&m.age>=13&&m.age<=17],['Dewasa (18–59)',m=>m.age!==null&&m.age>=18&&m.age<=59],['Lansia (60+)',m=>m.age!==null&&m.age>=60],['Belum diketahui',m=>m.age===null]];
  const enriched=active.map(m=>({...m,age:calculateAge(m.birth_date)}));
  const ageCount=test=>enriched.filter(test).length;
- const summary=`<section class="summary"><h2>Rekapitulasi Warga Aktif</h2><div class="stats"><div><b>${active.length}</b><span>Total warga aktif</span></div><div><b>${active.filter(m=>m.gender==='laki_laki').length}</b><span>Laki-laki</span></div><div><b>${active.filter(m=>m.gender==='perempuan').length}</b><span>Perempuan</span></div><div><b>${ageCount(ageGroups[0][1])}</b><span>Anak-anak (0–12)</span></div><div><b>${ageCount(ageGroups[1][1])}</b><span>Remaja (13–17)</span></div><div><b>${ageCount(ageGroups[2][1])}</b><span>Dewasa (18–59)</span></div><div><b>${ageCount(ageGroups[3][1])}</b><span>Lansia (60+)</span></div><div><b>${ageCount(ageGroups[4][1])}</b><span>Belum diketahui usia</span></div></div><p class="subtitle">Warga berstatus pindah: ${allResidentMembers.filter(m=>m.member_status==='pindah').length}</p></section>`;
+ const summary=`<section class="summary"><h2>Rekapitulasi Warga Aktif</h2><div class="stats"><div><b>${active.length}</b><span>Total warga aktif</span></div><div><b>${active.filter(m=>m.gender==='laki_laki').length}</b><span>Laki-laki</span></div><div><b>${active.filter(m=>m.gender==='perempuan').length}</b><span>Perempuan</span></div><div><b>${ageCount(ageGroups[0][1])}</b><span>Anak-anak (0–12)</span></div><div><b>${ageCount(ageGroups[1][1])}</b><span>Remaja (13–17)</span></div><div><b>${ageCount(ageGroups[2][1])}</b><span>Dewasa (18–59)</span></div><div><b>${ageCount(ageGroups[3][1])}</b><span>Lansia (60+)</span></div><div><b>${ageCount(ageGroups[4][1])}</b><span>Belum diketahui usia</span></div></div><p class="subtitle">Warga berstatus pindah: ${reportMembers.filter(m=>m.member_status==='pindah').length}</p></section>`;
  const body=houses.map(h=>{
-  const list=(membersByHouse[h.id]||[]).sort((a,b)=>Number(b.is_head_of_household)-Number(a.is_head_of_household)||a.full_name.localeCompare(b.full_name,'id'));
+  const list=reportMembersByHouse[h.id]||[];
   return `<section class="house"><h2>${escapeHTML(h.block_code)}-${String(h.house_number).padStart(2,'0')}</h2><table><thead><tr><th>Nama</th><th>Keterangan</th><th>Jenis Kelamin</th><th>TTL</th><th>Umur</th><th>No. WA</th><th>Status Warga</th></tr></thead><tbody>${list.length?list.map(m=>`<tr><td>${escapeHTML(m.full_name)}${m.is_head_of_household?' ★':''}</td><td>${escapeHTML(relationLabels[m.relationship_to_head]||m.relationship_to_head||'-')}</td><td>${genderLabels[m.gender]||'-'}</td><td>${m.birth_date?fmtDate(m.birth_date):'-'}</td><td>${calculateAge(m.birth_date)??'-'}</td><td>${escapeHTML(m.phone||'-')}</td><td>${m.member_status==='pindah'?'Pindah':'Aktif'}</td></tr>`).join(''):'<tr><td colspan="7">Belum ada anggota keluarga terdata.</td></tr>'}</tbody></table></section>`;
  }).join('');
  const win=window.open('','_blank');if(!win){alert('Jendela laporan diblokir browser. Izinkan pop-up untuk situs dashboard, lalu coba lagi.');return;}
